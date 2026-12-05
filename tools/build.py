@@ -57,6 +57,8 @@ app.h); the build prints what it has.
                              calls the platform through plat.h, runs in a task of its own (plat_net_task)
   net_include = ["tls/inc"]  more include directories for those, relative to APP_DIR
   net_cflags = ["-DX=0"]     more flags for those
+  font_bits = 2              the fonts' shading: 4 bits a pixel (16 levels, the default) or 2 (4 levels: the fonts
+                             half the bytes, the edges a little coarser)
   heap2_kb = 28              with wifi: the heap's part in RAM (.bss), in KiB (default 24, ble/shim/misc.c SHIM_HEAP2_KB),
                              for RAM an app has spare. Its other 248 KiB are in the pool, whose layout stays put
                              (device/app_wifi.ld)
@@ -234,7 +236,8 @@ def generate():
     tools = SRC / "tools"
     for c in [[tools / "gen_font.py", GEN / "felucca_font.h"],
               [tools / "gen_words.py", APP / CONF.get("words", "words.tsv"), APP / "web" / "words", GEN / "ann_words.h"]]:
-        env = {**os.environ, "FM1_FONT_FULL": " ".join(CONF.get("font_full", []))}
+        env = {**os.environ, "FM1_FONT_FULL": " ".join(CONF.get("font_full", [])),
+               "FM1_FONT_BITS": str(CONF.get("font_bits", 4))}
         r = subprocess.run([sys.executable, *map(str, c)], capture_output=True, text=True, env=env)
         sys.stdout.write(r.stdout)
         if r.returncode:

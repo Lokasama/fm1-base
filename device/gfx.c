@@ -159,13 +159,17 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
         uint32_t gi = glyph(f, (uint8_t)*s), gx, gy, w, bpr;
         const uint8_t *gd, *bx = f->box + 3u * gi;    /* (the glyph cropped to its ink: gen_font.py) */
         w = f->bw[gi];
-        bpr = (w + 1u) / 2u;
+        bpr = (w + 8u / FONT_BITS - 1u) / (8u / FONT_BITS);   /* (FONT_BITS: gen_font.py, 4 or 2 a pixel) */
         gd = f->data + f->off[gi];
         for (gy = 0; gy < bx[2]; gy++)
             for (gx = 0; gx < w; gx++) {
+#if FONT_BITS == 2
+                uint32_t a = (gd[gy * bpr + gx / 4u] >> (6u - 2u * (gx & 3u)) & 3u) * 5u;   /* 0, 5, 10, 15 */
+#else
                 uint32_t a = gd[gy * bpr + gx / 2u];
-                int32_t px = x - f->pad + (int32_t)(bx[0] + gx), py = y + (int32_t)(bx[1] + gy) + cv_oy;
                 a = (gx & 1u) ? (a & 15u) : (a >> 4);
+#endif
+                int32_t px = x - f->pad + (int32_t)(bx[0] + gx), py = y + (int32_t)(bx[1] + gy) + cv_oy;
                 if (!a || (uint32_t)px >= cv_w || py < cv_y0 || py >= cv_y1)
                     continue;
                 if (a == 15u) {
