@@ -6,10 +6,10 @@
   T / XS / S / B / M / L: Terminus 12 (T: digits and capitals), 12, 16, 16 bold, 24 bold, 32 bold (BDF, SIL OFL 1.1); see SIZES. TTF fonts also work through render()
 (anti-aliased, tabular figures via the OpenType `tnum` feature).
 
-Glyph format: per glyph an advance width, a bitmap width and an offset; the
-bitmap starts FONT_PAD pixels left of the pen position (room for side
-bearings); rows top to bottom, 2 pixels per byte (high nibble first),
-alpha 0..15.
+Glyph format: per glyph an advance width, and its bitmap cropped to the ink (its blank rows and columns were most
+of the bytes: 36 KB of a radio's fonts became 15): the bitmap's width, its box (the first column, from FONT_PAD
+pixels left of the pen position, the first row, the rows) and its offset; rows top to bottom, 2 pixels per byte
+(high nibble first), alpha 0..15.
 """
 import sys
 from pathlib import Path
@@ -176,12 +176,18 @@ def main(out):
              "#pragma once", "#include <stdint.h>", f"#define FONT_PAD {PAD}  /* x scale for L, see below */", ""]
     for name, ttf, px, scale, pixel, first, last in SIZES:
         h, glyphs = render(ttf, px, scale, pixel, first, last)
-        data, offs = [], []
+        data, offs, inks, box = [], [], [], []
         for adv, bw, g in glyphs:
             offs.append(len(data))
-            for y in range(h):
-                row = g[y * bw:(y + 1) * bw] + [0]
-                for x in range(0, bw, 2):
+            rows = [y for y in range(h) if any(g[y * bw:(y + 1) * bw])]
+            cols = [x for x in range(bw) if any(g[y * bw + x] for y in range(h))]
+            y0, y1 = (rows[0], rows[-1] + 1) if rows else (0, 0)
+            x0, x1 = (cols[0], cols[-1] + 1) if cols else (0, 0)
+            inks.append(x1 - x0)
+            box += [x0, y0, y1 - y0]
+            for y in range(y0, y1):
+                row = g[y * bw + x0:y * bw + x1] + [0]
+                for x in range(0, x1 - x0, 2):
                     data.append((row[x] << 4) | row[x + 1])
         assert len(data) < 65536
         lines.append(f"static const uint8_t FONT_{name}_DATA[{len(data)}] = {{")
@@ -191,10 +197,10 @@ def main(out):
         lines.append(f"static const uint16_t FONT_{name}_OFF[{len(offs)}] = {{" + ", ".join(map(str, offs)) + "};")
         lines.append(f"static const uint8_t FONT_{name}_ADV[{len(glyphs)}] = {{" +
                      ", ".join(str(a) for a, _, _ in glyphs) + "};")
-        lines.append(f"static const uint8_t FONT_{name}_BW[{len(glyphs)}] = {{" +
-                     ", ".join(str(b) for _, b, _ in glyphs) + "};")
+        lines.append(f"static const uint8_t FONT_{name}_BW[{len(glyphs)}] = {{" + ", ".join(map(str, inks)) + "};")
+        lines.append(f"static const uint8_t FONT_{name}_BOX[{len(box)}] = {{" + ", ".join(map(str, box)) + "};")
         lines.append(f"static const felucca_font_t FONT_{name} = {{ {h}, {PAD * scale}, {first}, {last}, "
-                     f"FONT_{name}_ADV, FONT_{name}_BW, FONT_{name}_OFF, FONT_{name}_DATA }};")
+                     f"FONT_{name}_ADV, FONT_{name}_BW, FONT_{name}_OFF, FONT_{name}_DATA, FONT_{name}_BOX }};")
         lines.append("")
         print(f"font {name}: {ttf} {px}px h {h}, digit adv {glyphs[ord('0') - first][0]}, {len(data)} B")
     print(f"font set {FONTSET}: {sum(len(l) for l in lines if l.startswith('    0x')) // 6} B (approx)")
