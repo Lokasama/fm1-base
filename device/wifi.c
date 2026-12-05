@@ -198,6 +198,9 @@ static void wf_nets_front(const char *ssid, const char *pass)
 {
     wf_net_t e;
     int i = wf_nets_find(ssid);
+    if (i == 0 && wf_eq(wf_nets.n[0].pass, pass))
+        return;                                   /* first already, as it was: no save (each one erases a sector with
+                                                   * the sound off, and a weak link rejoins again and again) */
     memset(&e, 0, sizeof e);
     wf_cpy(e.ssid, ssid, sizeof e.ssid);
     wf_cpy(e.pass, pass, sizeof e.pass);
