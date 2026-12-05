@@ -83,6 +83,16 @@ static void (*radio_idle_hook)(void);             /* while every task waits: wha
  * forever, USB enumerated and nothing answered; now the watchdog resets it, and the log says who waited on what */
 static volatile uint32_t radio_main_alive;
 #define RADIO_MAIN_STUCK_MS 20000u
+/* what the tasks waited on when the main loop was last stuck, kept apart from the log (whose 32 lines the start after
+ * the reset fills): the log readout's "stuck" lines (main_fm1.c log_frame), until the next time */
+#define STUCK_N 16
+#define STUCK_MAGIC 0x53544B31u                   /* "STK1" */
+static struct {
+    uint32_t magic, n, at_ms;
+    uint8_t taking;
+    char line[STUCK_N][40];
+} stuck __attribute__((section(".noinit")));
+static char *put_dec(char *b, uint32_t v);
 static void radio_wdt_feed(void)
 {
     static uint8_t told;
@@ -91,9 +101,17 @@ static void radio_wdt_feed(void)
         told = 0;
     } else if (!told) {
         extern void shim_os_dump(void);
+        extern uint32_t shim_task_now;
+        char b[40] = "main loop stuck, in task ";
         told = 1;
-        shim_log("main loop stuck 20 s: the tasks, then the watchdog");
-        shim_os_dump();
+        stuck.magic = STUCK_MAGIC;
+        stuck.n = 0;
+        stuck.at_ms = fm1_ms;
+        stuck.taking = 1;
+        put_dec(b + 25, shim_task_now);
+        shim_log(b);
+        shim_os_dump();                           /* (each task, what it waits for: into both) */
+        stuck.taking = 0;
     }
 }
 void shim_idle(void)
@@ -161,6 +179,11 @@ void shim_log(const char *s)
 #endif
     char *d = blog.line[blog.w % BLE_LOG_N];
     uint32_t i;
+    if (stuck.taking && stuck.n < STUCK_N) {      /* (radio_wdt_feed: the main loop stuck) */
+        for (i = 0; i < 39u && s[i]; i++)
+            stuck.line[stuck.n][i] = s[i] >= 32 && s[i] < 127 ? s[i] : ' ';
+        stuck.line[stuck.n++][i] = 0;
+    }
     if (blog.magic != BLE_LOG_MAGIC)
         return;
     if (blog.w) {                                 /* the same start as the last line: fold it, "xN" */
@@ -681,3 +704,12 @@ const char *plat_ble_log_line(int back)
     return blog.line[(blog.w - 1u - (uint32_t)back) % BLE_LOG_N];
 }
 uint32_t plat_ble_log_total(void) { return blog.magic == BLE_LOG_MAGIC && blog.w <= 100000u ? blog.w : 0u; }
+/* the last time the main loop was stuck (radio_wdt_feed): its lines, for the log readout */
+static void radio_stuck_report(void (*send)(const char *))
+{
+    uint32_t i;
+    if (stuck.magic != STUCK_MAGIC || stuck.n > STUCK_N)
+        return;
+    for (i = 0; i < stuck.n; i++)
+        send(stuck.line[i]);
+}

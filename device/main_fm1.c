@@ -371,6 +371,7 @@ static int log_frame(const uint8_t *p, uint32_t n)
         *q = 0;
         log_line_send(b);
     }
+    radio_stuck_report(log_line_send);              /* the last time the main loop was stuck (radio.c) */
     for (k = (int)plat_ble_log_total() - 1; k >= 0; k--) {
         if (!plat_ble_log_line(k)[0])
             continue;                                /* (beyond what the log keeps) */

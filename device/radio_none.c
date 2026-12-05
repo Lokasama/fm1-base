@@ -10,3 +10,4 @@ static void radio_clean_exit(void) {}
 void plat_log(const char *line) { (void)line; }
 const char *plat_ble_log_line(int back) { (void)back; return ""; }
 uint32_t plat_ble_log_total(void) { return 0; }
+static void radio_stuck_report(void (*send)(const char *)) { (void)send; }
