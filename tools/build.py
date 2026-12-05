@@ -57,6 +57,9 @@ app.h); the build prints what it has.
                              calls the platform through plat.h, runs in a task of its own (plat_net_task)
   net_include = ["tls/inc"]  more include directories for those, relative to APP_DIR
   net_cflags = ["-DX=0"]     more flags for those
+  heap2_kb = 28              with wifi: the heap's part in RAM (.bss), in KiB (default 24, ble/shim/misc.c SHIM_HEAP2_KB),
+                             for RAM an app has spare. Its other 248 KiB are in the pool, whose layout stays put
+                             (device/app_wifi.ld)
   gen = ["tools/places.py --out {gen}/places.h"]   the app's generators, run before the build (relative to APP_DIR;
                              {gen} is the generated headers' directory, on the include path)
   asm = ["cpu1/entry.S"]     the app's own assembly units (relative to APP_DIR), assembled as felucca-bsp's are; an
@@ -380,6 +383,8 @@ def radio_units():
     flags = [*inc(*(dst / d for d in BLE_INC + WIFI_INC * WIFI)), *inc(SRC / "ble" / "shim")]
     if WIFI:
         flags += ["-DSHIM_WIFI=1"]
+        if CONF.get("heap2_kb"):
+            flags.append(f"-DSHIM_HEAP2_KB={int(CONF['heap2_kb'])}u")
     o = OUT / "ble" / "o"
     o.mkdir(parents=True, exist_ok=True)
     units = [("cc", "-c", SRC / "ble" / "shim" / "ctx.S", "-o", o / "ctx.o")]

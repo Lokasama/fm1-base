@@ -147,9 +147,9 @@ ip4_route2(src, dest)
 #define SMEMCPY(dst,src,len)            memcpy((void *)dst,(void *)src,len)
 
 #define MEMP_NUM_PBUF           2
-#define MEMP_NUM_UDP_PCB        4                  /* FM-1: DHCP, DNS and room (each a NETCONN: 212 B of the pool) */
+#define MEMP_NUM_UDP_PCB        6
 #define MEMP_NUM_TCP_PCB        8
-#define MEMP_NUM_TCP_PCB_LISTEN 1                  /* FM-1: a station listens on nothing */
+#define MEMP_NUM_TCP_PCB_LISTEN 6
 #define MEMP_NUM_TCP_SEG       TCP_SND_QUEUELEN//((4 * (TCP_SND_BUF) + (TCP_MSS - 1))/(TCP_MSS))
 #define MEMP_NUM_SYS_TIMEOUT    10
 
@@ -231,8 +231,8 @@ extern unsigned char __attribute__((aligned(4)))  __attribute__((section(".memp_
 /*---------- DNS options -----------*/
 #define MEMP_NUM_NETDB                  2
 #define LWIP_DNS                        1
-#define DNS_TABLE_SIZE                  4   /* FM-1: was 8 of 256-byte names, 2 KB of RAM */
-#define DNS_MAX_NAME_LENGTH             128 /* FM-1: (fm1-radio asks for host names of at most 63) */
+#define DNS_TABLE_SIZE                  4   /* FM-1: was 8 (1 KB of RAM) */
+#define DNS_MAX_NAME_LENGTH             256 /* (also sizes the NETDB pool, in the pool: device/app_wifi.ld keeps that put) */
 #define DNS_MAX_SERVERS                 5
 #define DNS_LOCAL_HOSTLIST              0   /* FM-1: no local names (its pool: 2 KB of RAM) */
 #define DNS_LOCAL_HOSTLIST_IS_DYNAMIC   0

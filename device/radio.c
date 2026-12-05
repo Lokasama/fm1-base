@@ -78,10 +78,28 @@ volatile uint32_t shim_isr_blocks;               /* waits refused in an interrup
  * whichever context we are in (btstack_init waits in the main loop's) */
 static void radio_stuck_check(void);
 static void (*radio_idle_hook)(void);             /* while every task waits: what must still be answered (USB) */
+/* the main loop's last pass (main_fm1.c): the watchdog is fed for the stack's waits only while the main loop still goes
+ * round. Fed always, a main loop blocked for good inside a library call (WiFi off as a stream ran: fm1-radio) waited
+ * forever, USB enumerated and nothing answered; now the watchdog resets it, and the log says who waited on what */
+static volatile uint32_t radio_main_alive;
+#define RADIO_MAIN_STUCK_MS 20000u
+static void radio_wdt_feed(void)
+{
+    static uint8_t told;
+    if (fm1_ms - radio_main_alive < RADIO_MAIN_STUCK_MS) {
+        fm1_wdt_feed();
+        told = 0;
+    } else if (!told) {
+        extern void shim_os_dump(void);
+        told = 1;
+        shim_log("main loop stuck 20 s: the tasks, then the watchdog");
+        shim_os_dump();
+    }
+}
 void shim_idle(void)
 {
     static uint8_t in;
-    fm1_wdt_feed();
+    radio_wdt_feed();
     if (!in) {
         in = 1;
 #if SHIM_WIFI
@@ -132,7 +150,7 @@ static struct {
     uint32_t magic, w, crash_seen, running, repeat, t0_up;   /* running: a BT run was on (cleared at boot) */
     char line[BLE_LOG_N][40];
 } blog __attribute__((section(".noinit")));
-void shim_wdt(void) { fm1_wdt_feed(); }
+void shim_wdt(void) { radio_wdt_feed(); }
 #if FM1B_WIFI
 static void wifi_log_watch(const char *s);
 #endif

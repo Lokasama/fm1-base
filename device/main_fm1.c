@@ -863,6 +863,9 @@ static void fm1_main(void)
 
     for (;;) {
         fm1_wdt_feed();
+#if FM1B_BLE || FM1B_WIFI
+        radio_main_alive = fm1_ms;                  /* (radio.c: the stack's waits feed the watchdog while this goes) */
+#endif
         usb_retry(fm1_ms);
         if (fm1_ms > 30000u && bootguard.pending) {     /* a crash or hang in the first 30 s counts */
             bootguard.pending = 0;
